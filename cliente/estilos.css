@@ -1,0 +1,226 @@
+/* =============================================================================
+   MiTienda · estilos propios (sobre Bootstrap 5)
+   ========================================================================== */
+
+:root {
+  --tienda-fondo: #f4f6f9;
+  --tienda-borde: #dee2e6;
+  --tienda-estrella: #f5a623;
+}
+
+body {
+  background-color: var(--tienda-fondo);
+}
+
+/* La barra no tapa el carrito ni los pedidos al saltar a #carrito / #pedidos */
+html {
+  scroll-padding-top: 4.5rem;
+}
+
+/* ---- Filtros de categoría ---- */
+#filtros .btn {
+  border-radius: 0.4rem;
+}
+
+/* ---- Tarjetas de producto ---- */
+.producto {
+  border-color: var(--tienda-borde);
+  transition: box-shadow 0.15s ease-in-out, transform 0.15s ease-in-out;
+}
+
+.producto:hover {
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+
+.producto .card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.producto .descripcion {
+  font-size: 0.8rem;
+  color: var(--bs-secondary-color);
+  min-height: 2.4em;          /* dos líneas: las tarjetas quedan alineadas */
+}
+
+.producto .valoracion {
+  font-size: 0.8rem;
+  margin: 0.25rem 0 0;
+}
+
+.producto .valoracion.sin {
+  color: var(--bs-secondary-color);
+  font-style: italic;
+}
+
+.estrella {
+  color: var(--tienda-estrella);
+}
+
+.producto .precio {
+  font-weight: 700;
+  margin: 0.35rem 0 0.5rem;
+}
+
+.producto .agotado {
+  color: var(--bs-danger);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+/* ---- Columna lateral (carrito + pedidos) ---- */
+@media (min-width: 992px) {
+  .lateral {
+    position: sticky;
+    top: 4.5rem;                          /* debajo de la barra fija */
+    max-height: calc(100vh - 5.5rem);
+    overflow-y: auto;
+    padding-right: 2px;                   /* que no corte la sombra */
+  }
+}
+
+/* Mientras se guarda un cambio, no se admiten más clics */
+.lateral.ocupado .btn,
+.lateral.ocupado .estrella-btn {
+  pointer-events: none;
+  opacity: 0.75;
+}
+
+/* ---- Carrito ---- */
+.linea-carrito {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.linea-carrito + .linea-carrito {
+  border-top: 1px solid var(--tienda-borde);
+}
+
+.linea-carrito .cantidad {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--tienda-borde);
+  border-radius: 0.4rem;
+}
+
+.linea-carrito .cantidad .btn {
+  padding: 0 0.45rem;
+  line-height: 1.5;
+  border: 0;
+}
+
+.linea-carrito .cantidad output {
+  min-width: 1.5rem;
+  text-align: center;
+}
+
+.linea-carrito .subtotal,
+.lineas-pedido .subtotal {
+  min-width: 4.5rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.linea-carrito .quitar {
+  padding: 0 0.25rem;
+  line-height: 1;
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+
+.carrito-vacio,
+.pedidos-vacio {
+  font-style: italic;
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+}
+
+/* ---- Mis pedidos ---- */
+.pedido {
+  border: 1px solid var(--tienda-borde);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  background: #fff;
+}
+
+.pedido + .pedido {
+  margin-top: 0.75rem;
+}
+
+.pedido .fecha {
+  font-size: 0.8rem;
+  color: var(--bs-secondary-color);
+}
+
+.pedido .total-pedido {
+  white-space: nowrap;
+}
+
+.lineas-pedido {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.85rem;
+}
+
+.lineas-pedido li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+}
+
+.lineas-pedido li + li {
+  border-top: 1px dashed var(--tienda-borde);
+}
+
+/* Estrellas para valorar */
+.estrellas {
+  display: inline-flex;
+  white-space: nowrap;
+}
+
+.estrella-btn {
+  background: none;
+  border: 0;
+  padding: 0 0.05rem;
+  font-size: 1rem;
+  line-height: 1;
+  color: #adb5bd;
+  cursor: pointer;
+}
+
+.estrella-btn.llena {
+  color: var(--tienda-estrella);
+}
+
+/* Al pasar el ratón se iluminan hasta la estrella señalada */
+.estrellas:hover .estrella-btn {
+  color: var(--tienda-estrella);
+}
+
+.estrellas .estrella-btn:hover ~ .estrella-btn {
+  color: #adb5bd;
+}
+
+.estrella-btn:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+/* ---- Avisos ---- */
+#avisos .alert {
+  margin-bottom: 0.5rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+#avisos .alert-dismissible .btn-close {
+  padding: 0.75rem 1rem;
+}
