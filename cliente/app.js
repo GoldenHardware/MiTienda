@@ -340,7 +340,7 @@ function pintarFiltros() {
   }
   const boton = (id, nombre) => {
     const activo = estado.filtro === id;
-    return `<button type="button" class="btn btn-sm ${activo ? 'btn-primary' : 'btn-outline-primary'}"
+    return `<button type="button" class="filtro"
               data-filtro="${id ?? ''}" aria-pressed="${activo}">${html(nombre)}</button>`;
   };
   filtros.innerHTML = [boton(null, 'Todos'), ...estado.categorias.map((c) => boton(c.id, c.nombre))].join('');
@@ -354,8 +354,39 @@ function valoracionDe(productoId) {
   const texto = `${formatoMedia.format(v.media)} de 5, ${v.total === 1 ? '1 valoración' : `${v.total} valoraciones`}`;
   return `<p class="valoracion" title="${texto}" aria-label="${texto}">
             <span class="estrella" aria-hidden="true">★</span> ${formatoMedia.format(v.media)}
-            <span class="text-body-secondary">(${v.total})</span></p>`;
+            <span class="total-valoraciones">(${v.total})</span></p>`;
 }
+
+/* Dibujos de línea de cada producto (por su nombre; si no, por su categoría). */
+const DIBUJOS = {
+  raton: '<rect x="20" y="8" width="24" height="40" rx="12"/><path d="M32 8v13"/><path class="acento" d="M32 13v4"/><path d="M32 48c0 6-6 8-12 8"/>',
+  teclado: '<rect x="6" y="18" width="52" height="28" rx="5"/><path d="M12 25h4M20 25h4M28 25h4M36 25h4M44 25h8M12 32h4M20 32h4M28 32h4M36 32h4M44 32h8"/><path class="acento" d="M20 39h24"/><path class="acento" d="M12 25h4"/>',
+  monitor: '<rect x="6" y="9" width="52" height="34" rx="4"/><path d="M26 43l-2 9M38 43l2 9M20 53h24"/><path class="acento" d="M13 36h12"/>',
+  webcam: '<circle cx="32" cy="26" r="15"/><circle cx="32" cy="26" r="7"/><circle class="acento" cx="32" cy="26" r="2.5"/><path d="M24 41l-6 11h28l-6-11"/>',
+  ssd: '<rect x="6" y="22" width="52" height="20" rx="3"/><rect x="12" y="27" width="10" height="10" rx="1.5"/><rect x="26" y="27" width="10" height="10" rx="1.5"/><path d="M52 26v12"/><path class="acento" d="M42 28h4"/>',
+  usb: '<rect x="18" y="20" width="28" height="34" rx="6"/><path d="M24 20V9h16v11M28 13h2M34 13h2"/><path class="acento" d="M26 44h12"/>',
+  externo: '<rect x="14" y="6" width="36" height="52" rx="6"/><circle cx="32" cy="27" r="10"/><circle cx="32" cy="27" r="2"/><path class="acento" d="M22 49h8"/>',
+  auriculares: '<path d="M12 40v-8a20 20 0 0 1 40 0v8"/><rect x="8" y="38" width="10" height="16" rx="4"/><rect x="46" y="38" width="10" height="16" rx="4"/><path class="acento" d="M18 50c4 6 12 7 16 7"/>',
+  altavoces: '<rect x="8" y="10" width="20" height="44" rx="4"/><rect x="36" y="10" width="20" height="44" rx="4"/><circle cx="18" cy="38" r="7"/><circle cx="46" cy="38" r="7"/><circle class="acento" cx="18" cy="20" r="2.5"/><circle class="acento" cx="46" cy="20" r="2.5"/>',
+  microfono: '<rect x="23" y="6" width="18" height="30" rx="9"/><path d="M16 30a16 16 0 0 0 32 0M32 46v8M22 56h20"/><path class="acento" d="M28 16h8M28 22h8"/>',
+  alfombrilla: '<rect x="4" y="18" width="56" height="30" rx="6"/><rect x="38" y="24" width="12" height="18" rx="6"/><path class="acento" d="M10 42h18"/>',
+  soporte: '<path d="M10 46l36-14 8 3-36 14z"/><path d="M14 49l2 6M48 37l2 10M22 52h30"/><path class="acento" d="M18 44l22-8"/>',
+  caja: '<path d="M8 20l24-10 24 10v26L32 56 8 46z"/><path d="M8 20l24 10 24-10M32 30v26"/>',
+};
+
+function dibujoDe(producto) {
+  const nombre = producto.nombre.toLowerCase();
+  const reglas = [
+    ['ratón', 'raton'], ['teclado', 'teclado'], ['monitor', 'monitor'], ['webcam', 'webcam'],
+    ['ssd', 'ssd'], ['usb', 'usb'], ['externo', 'externo'], ['auricular', 'auriculares'],
+    ['altavo', 'altavoces'], ['micrófono', 'microfono'], ['alfombrilla', 'alfombrilla'], ['soporte', 'soporte'],
+  ];
+  const clave = reglas.find(([palabra]) => nombre.includes(palabra))?.[1] ?? 'caja';
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">${DIBUJOS[clave]}</svg>`;
+}
+
+/** El catálogo entra en cascada solo la primera vez que se pinta. */
+let catalogoPintado = false;
 
 function pintarProductos() {
   const contenedor = $('productos');
@@ -371,37 +402,44 @@ function pintarProductos() {
 
   if (!visibles.length) {
     contenedor.innerHTML = `
-      <div class="col-12">
-        <div class="alert alert-warning mb-0">
-          ${estado.productos.length ? 'No hay productos en esta categoría.' : 'No hay productos.'}
-        </div>
-      </div>`;
+      <p class="sin-productos">
+        ${estado.productos.length ? 'No hay productos en esta categoría.' : 'No hay productos.'}
+      </p>`;
     return;
   }
 
   const sinCliente = estado.clienteId === null;
+  const categoria = (id) => estado.categorias.find((c) => c.id === id)?.nombre ?? '';
 
-  contenedor.innerHTML = visibles.map((p) => {
+  contenedor.classList.toggle('entrando', !catalogoPintado);
+  catalogoPintado = true;
+
+  contenedor.innerHTML = visibles.map((p, i) => {
     const agotado = p.stock <= 0;
     const desactivado = agotado || sinCliente;
     const titulo = sinCliente && !agotado ? ' title="Elige un cliente para comprar"' : '';
+    const pocas = !agotado && p.stock <= 3 ? `<span class="etiqueta-stock">${p.stock === 1 ? 'Queda 1' : `Quedan ${p.stock}`}</span>` : '';
     return `
-      <div class="col">
-        <article class="card producto h-100">
-          <div class="card-body d-flex flex-column">
-            <h3 class="card-title">${html(p.nombre)}</h3>
-            <p class="descripcion mb-0">${html(p.descripcion)}</p>
-            ${valoracionDe(p.id)}
+      <article class="producto" style="--i:${i}">
+        <div class="producto-placa">
+          ${categoria(p.categoria_id) ? `<span class="categoria-chip">${html(categoria(p.categoria_id))}</span>` : ''}
+          ${agotado ? '<span class="etiqueta-stock agotado agotado-texto">Agotado</span>' : pocas}
+          ${dibujoDe(p)}
+        </div>
+        <div class="producto-cuerpo">
+          <h3>${html(p.nombre)}</h3>
+          <p class="descripcion">${html(p.descripcion)}</p>
+          ${valoracionDe(p.id)}
+          <div class="producto-pie">
             <p class="precio">${euros(p.precio)}</p>
-            <div class="mt-auto">
-              <button type="button"
-                      class="btn btn-sm ${agotado ? 'btn-secondary' : 'btn-primary'}"
-                      data-anadir="${p.id}" ${desactivado ? 'disabled' : ''}${titulo}>Añadir</button>
-              ${agotado ? '<div class="agotado mt-1">Agotado</div>' : ''}
-            </div>
+            <button type="button" class="boton-anadir"
+                    data-anadir="${p.id}" ${desactivado ? 'disabled' : ''}${titulo}
+                    aria-label="${agotado ? `${html(p.nombre)}: agotado` : `Añadir ${html(p.nombre)} al carrito`}">
+              ${agotado ? 'Agotado' : 'Añadir'}
+            </button>
           </div>
-        </article>
-      </div>`;
+        </div>
+      </article>`;
   }).join('');
 }
 
@@ -440,23 +478,31 @@ function pintarCarrito() {
     lista.innerHTML = '<li class="carrito-vacio">Tu carrito está vacío</li>';
   } else {
     lista.innerHTML = lineas.map((l) => `
-      <li class="linea-carrito ${l.disponible ? '' : 'text-body-secondary'}">
+      <li class="linea-carrito ${l.disponible ? '' : 'no-disponible'}">
         <span class="nombre">${html(l.nombre)}</span>
         <span class="cantidad" role="group" aria-label="Cantidad de ${html(l.nombre)}">
-          <button type="button" class="btn btn-sm" data-menos="${l.producto_id}" aria-label="Quitar uno">−</button>
+          <button type="button" data-menos="${l.producto_id}" aria-label="Quitar uno">−</button>
           <output>${l.cantidad}</output>
-          <button type="button" class="btn btn-sm" data-mas="${l.producto_id}" aria-label="Añadir uno"
+          <button type="button" data-mas="${l.producto_id}" aria-label="Añadir uno"
                   ${l.disponible ? '' : 'disabled'}>+</button>
         </span>
         <span class="subtotal">${l.disponible ? euros(l.precio * l.cantidad) : '—'}</span>
-        <button type="button" class="btn btn-link text-danger quitar" data-quitar="${l.producto_id}"
+        <button type="button" class="quitar" data-quitar="${l.producto_id}"
                 aria-label="Quitar ${html(l.nombre)} del carrito">×</button>
       </li>`).join('');
   }
 
   const piezas = lineas.reduce((suma, l) => suma + l.cantidad, 0);
+  const contador = $('contador-carrito');
+  // Si hay más piezas que antes, el botón del carrito «se pulsa» como una tecla.
+  if (piezas > Number(contador.textContent || 0)) {
+    const boton = $('boton-carrito');
+    boton.classList.remove('pulsado');
+    void boton.offsetWidth;
+    boton.classList.add('pulsado');
+  }
   $('total-carrito').textContent = euros(sumaLineas(lineas));
-  $('contador-carrito').textContent = piezas;
+  contador.textContent = piezas;
   $('boton-comprar').disabled = !lineas.length || lineas.some((l) => !l.disponible) ||
     estado.ocupado || estado.cargandoCarrito;
 }
@@ -491,26 +537,28 @@ function pintarPedidos() {
   }
   if (!estado.pedidos.length) {
     contenedor.innerHTML = `
-      <div class="pedidos-vacio text-center py-2">
-        <div class="fs-3" aria-hidden="true">🛍️</div>
-        <p class="mb-0">Todavía no has hecho ningún pedido.</p>
-        <p class="small mb-0">Cuando compres algo, lo verás aquí.</p>
+      <div class="pedidos-vacio vacio-amable">
+        <div class="icono-vacio" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+        </div>
+        <strong>Todavía no has hecho ningún pedido.</strong>
+        <span>Cuando compres algo, lo verás aquí.</span>
       </div>`;
     return;
   }
 
   contenedor.innerHTML = estado.pedidos.map((p) => `
     <article class="pedido" aria-labelledby="pedido-${p.id}">
-      <header class="d-flex justify-content-between align-items-baseline gap-2">
+      <header class="pedido-cabecera">
         <div>
-          <h3 id="pedido-${p.id}" class="h6 mb-0">Pedido n.º ${p.id}</h3>
+          <h3 id="pedido-${p.id}">Pedido n.º ${p.id}</h3>
           <time class="fecha" ${p.fecha ? `datetime="${p.fecha.toISOString()}"` : ''}>
             ${p.fecha ? html(formatoFecha.format(p.fecha)) : 'Pedido anterior · fecha no registrada'}
           </time>
         </div>
         <strong class="total-pedido">${euros(p.total)}</strong>
       </header>
-      <ul class="list-unstyled lineas-pedido">
+      <ul class="lineas-pedido">
         ${p.lineas.map((l) => `
           <li>
             <span class="nombre">${l.cantidad} × ${html(l.nombre)}</span>
@@ -518,7 +566,8 @@ function pintarPedidos() {
             <span class="subtotal">${euros(l.precio * l.cantidad)}</span>
           </li>`).join('')}
       </ul>
-      <button type="button" class="btn btn-outline-primary btn-sm w-100" data-repetir="${p.id}">
+      <button type="button" class="boton-repetir" data-repetir="${p.id}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg>
         Repetir pedido
       </button>
     </article>`).join('');

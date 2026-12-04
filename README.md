@@ -25,6 +25,7 @@ mitienda/
 ├── cliente/
 │   ├── index.html      la página
 │   ├── estilos.css     estilos propios (sobre Bootstrap 5)
+│   ├── teclado3d.js    el teclado 3D de la portada (Three.js; si falla, teclas planas)
 │   └── app.js          todo el código: API de Supabase, estado, pintado y eventos
 ├── bd/
 │   ├── tienda.sql      la base de datos de la práctica (tablas, permisos y RLS)
