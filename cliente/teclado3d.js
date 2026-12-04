@@ -1,14 +1,16 @@
 /* =============================================================================
-   MiTienda · teclado 3D de la portada (Three.js)
+   MiTienda · teclado y ratón 3D de la portada (Three.js)
 
-   Unas teclas que escriben «MiTienda», con la «Esc» en naranja. Caen al
-   cargar, se hunden al pasar el ratón y el teclado se inclina hacia el
-   puntero. Es solo decoración: si no hay WebGL o no carga Three.js, se quedan
-   las teclas de CSS y la tienda funciona igual. Nunca lanza un error sin
-   capturar.
+   Un trozo de teclado de aluminio con teclas que escriben «Mi Tienda», la
+   «Esc» en naranja y una barra espaciadora que dice «Comprar», con su ratón al
+   lado. Las teclas caen al cargar, se hunden al pasar el ratón o al hacer
+   clic, y también al escribir con tu propio teclado (prueba a teclear
+   «mitienda»). El conjunto se inclina un poco hacia el puntero.
+
+   Es decoración: si no hay WebGL o no carga Three.js se quedan las teclas de
+   CSS y la tienda funciona igual. Todo va dentro de try/catch: nunca deja un
+   error sin capturar en la consola.
    ========================================================================== */
-
-const URL_THREE = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
 const contenedor = document.getElementById('escena');
 const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -24,50 +26,65 @@ function hayWebGL() {
 
 async function iniciar() {
   if (!contenedor || !hayWebGL()) return;
-  const THREE = await import(URL_THREE);
-  try { await document.fonts?.ready; } catch { /* sin fuentes: se usa la del sistema */ }
 
-  const NARANJA = 0xff5a1f;
-  const BLANCO = 0xf7f8fa;
-  const GRAFITO = 0x2a2f37;
+  // «three» y «three/addons/» salen del importmap de index.html (CDN jsDelivr)
+  const THREE = await import('three');
+  const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+  try { await document.fonts?.load('800 64px Archivo'); } catch { /* se usa la fuente del sistema */ }
 
-  /* ---- Escena, cámara y luces ---- */
+  const COLOR = {
+    naranja: 0xff5a1f,
+    blanco: 0xf4f6f8,
+    grafito: 0x272c34,
+    aluminio: 0xc3c9d0,
+    placa: 0x2b3038,
+  };
+
+  /* ---------------------------------------------------------------------
+     Escena, cámara, luces y reflejos
+     ------------------------------------------------------------------ */
   const escena = new THREE.Scene();
-  const camara = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-  camara.position.set(0, 7.4, 7.8);
-  camara.lookAt(0, -0.2, 0.2);
+  const camara = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
 
   const render = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   render.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   render.shadowMap.enabled = true;
   render.shadowMap.type = THREE.PCFSoftShadowMap;
   render.outputColorSpace = THREE.SRGBColorSpace;
-  render.toneMapping = THREE.ACESFilmicToneMapping;
-  render.toneMappingExposure = 1.05;
+  // «Neutral» respeta los colores de marca (el naranja sigue siendo naranja)
+  render.toneMapping = THREE.NeutralToneMapping ?? THREE.ACESFilmicToneMapping;
+  render.toneMappingExposure = 0.95;
 
-  escena.add(new THREE.HemisphereLight(0xffffff, 0xb9c2cc, 1.5));
-  const sol = new THREE.DirectionalLight(0xffffff, 2.3);
-  sol.position.set(-4, 10, 6);
+  // Reflejos de una habitación neutra: el aluminio y el plástico se ven reales
+  const pmrem = new THREE.PMREMGenerator(render);
+  escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  escena.environmentIntensity = 0.55;
+  pmrem.dispose();
+
+  escena.add(new THREE.HemisphereLight(0xffffff, 0xaab3bd, 0.55));
+  const sol = new THREE.DirectionalLight(0xffffff, 2.0);
+  sol.position.set(-5, 11, 6);
   sol.castShadow = true;
-  sol.shadow.mapSize.set(1024, 1024);
-  sol.shadow.camera.left = -8; sol.shadow.camera.right = 8;
-  sol.shadow.camera.top = 6; sol.shadow.camera.bottom = -6;
-  sol.shadow.radius = 6;
-  sol.shadow.bias = -0.0005;
+  sol.shadow.mapSize.set(2048, 2048);
+  Object.assign(sol.shadow.camera, { left: -9, right: 9, top: 7, bottom: -7, near: 1, far: 40 });
+  sol.shadow.radius = 5;
+  sol.shadow.bias = -0.0004;
+  sol.shadow.normalBias = 0.02;
   escena.add(sol);
-  const relleno = new THREE.DirectionalLight(0xffe2d4, 0.6);
-  relleno.position.set(6, 3, -4);
-  escena.add(relleno);
+  const contra = new THREE.DirectionalLight(0xffd9c7, 0.9);   // contraluz cálido, de la tecla naranja
+  contra.position.set(6, 4, -6);
+  escena.add(contra);
 
-  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.16 }));
+  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.14 }));
   suelo.rotation.x = -Math.PI / 2;
-  suelo.position.y = -0.02;
   suelo.receiveShadow = true;
   escena.add(suelo);
 
-  /* ---- Una tecla: perfil redondeado extruido y biselado ---- */
-  function geometriaTecla(ancho, fondo) {
-    const r = 0.16;
+  /* ---------------------------------------------------------------------
+     Piezas
+     ------------------------------------------------------------------ */
+  // Rectángulo redondeado (para la carcasa y para las teclas)
+  function rectanguloRedondeado(ancho, fondo, r) {
     const x = -ancho / 2, y = -fondo / 2;
     const forma = new THREE.Shape();
     forma.moveTo(x + r, y);
@@ -79,185 +96,358 @@ async function iniciar() {
     forma.quadraticCurveTo(x, y + fondo, x, y + fondo - r);
     forma.lineTo(x, y + r);
     forma.quadraticCurveTo(x, y, x + r, y);
-    const g = new THREE.ExtrudeGeometry(forma, {
-      depth: 0.42, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.07, bevelSegments: 4, curveSegments: 8,
+    return forma;
+  }
+
+  function bloque(ancho, fondo, alto, r, bisel) {
+    const g = new THREE.ExtrudeGeometry(rectanguloRedondeado(ancho, fondo, r), {
+      depth: alto, bevelEnabled: true, bevelThickness: bisel, bevelSize: bisel, bevelSegments: 5, curveSegments: 10,
     });
-    g.rotateX(-Math.PI / 2);   // la extrusión, hacia arriba
+    g.rotateX(-Math.PI / 2);          // la extrusión pasa a ir hacia arriba
+    g.translate(0, bisel, 0);         // la base queda en y = 0
+    return g;
+  }
+
+  // Tecla «esculpida»: más estrecha arriba que abajo, como una tecla de verdad
+  const ALTO_TECLA = 0.44;
+  function geometriaTecla(ancho, fondo) {
+    const g = bloque(ancho, fondo, ALTO_TECLA - 0.16, 0.14, 0.08);
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox;
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const t = (pos.getY(i) - min.y) / (max.y - min.y);
+      const s = 1 - 0.12 * t;
+      pos.setX(i, pos.getX(i) * s);
+      pos.setZ(i, pos.getZ(i) * (1 - 0.14 * t) - 0.04 * t);   // un poco inclinada hacia atrás
+    }
+    g.computeVertexNormals();
     return g;
   }
 
   function etiqueta(texto, colorTexto, ancho) {
     const lienzo = document.createElement('canvas');
-    const escala = 256;
-    lienzo.width = Math.round(escala * ancho);
-    lienzo.height = escala;
+    const alto = 256;
+    lienzo.width = Math.round(alto * ancho);
+    lienzo.height = alto;
     const ctx = lienzo.getContext('2d');
     const largo = [...texto].length;
-    const tam = largo > 3 ? 64 : largo > 1 ? 92 : 128;
-    ctx.font = `800 ${tam}px Archivo, "Segoe UI", Arial, sans-serif`;
+    const tam = largo > 3 ? 66 : largo > 1 ? 90 : 124;
+    ctx.font = `800 ${tam}px Archivo, "Segoe UI", "Segoe UI Symbol", Arial, sans-serif`;
     ctx.fillStyle = colorTexto;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(texto, lienzo.width / 2, escala / 2 + 4);
+    ctx.fillText(texto, lienzo.width / 2, alto / 2 + 6);
     const textura = new THREE.CanvasTexture(lienzo);
     textura.colorSpace = THREE.SRGBColorSpace;
-    textura.anisotropy = 4;
+    textura.anisotropy = render.capabilities.getMaxAnisotropy();
     return textura;
   }
 
-  const teclado = new THREE.Group();
-  escena.add(teclado);
+  const conjunto = new THREE.Group();   // teclado + ratón (lo que se inclina)
+  escena.add(conjunto);
 
-  const U = 1.0;         // una tecla
-  const PASO = 1.14;     // tecla + hueco
+  /* ---- Teclado ---- */
+  const U = 1;            // ancho de una tecla
+  const HUECO = 0.14;
+  const PASO = U + HUECO;
+  const COLUMNAS = 6;
+  const ANCHO = COLUMNAS * PASO - HUECO;           // 6,7
   const filas = [
-    { z: -1.2, x0: -2.85, teclas: [['Esc', 1, 'naranja'], ['M', 1], ['i', 1], ['', 1], ['', 1]] },
-    { z: 0, x0: -3.15, teclas: [['T', 1], ['i', 1], ['e', 1], ['n', 1], ['d', 1], ['a', 1]] },
-    { z: 1.2, x0: -2.25, teclas: [['Comprar', 4.3, 'grafito']] },
+    // [texto, ancho en teclas (o 'resto'), tipo, teclas físicas que la pulsan]
+    { z: -PASO, teclas: [['Esc', 1, 'naranja', ['escape']], ['M', 1, null, ['m']], ['i', 1, null, ['i']],
+                         ['★', 1, null, ['*']], ['€', 1, null, ['€']], ['⌫', 1, null, ['backspace']]] },
+    { z: 0, teclas: [['T', 1, null, ['t']], ['i', 1, null, ['i']], ['e', 1, null, ['e']], ['n', 1, null, ['n']],
+                     ['d', 1, null, ['d']], ['a', 1, null, ['a']]] },
+    { z: PASO, teclas: [['−', 1, null, ['-']], ['Comprar', 'resto', 'grafito', [' ', 'enter']], ['+', 1, null, ['+']]] },
   ];
+
+  const teclado = new THREE.Group();
+  conjunto.add(teclado);
+
+  // Carcasa de aluminio con la placa oscura donde van las teclas
+  const ancho = ANCHO + 0.7, fondo = 3 * PASO - HUECO + 0.7;
+  const carcasa = new THREE.Mesh(
+    bloque(ancho, fondo, 0.3, 0.42, 0.1),
+    new THREE.MeshStandardMaterial({ color: COLOR.aluminio, metalness: 0.85, roughness: 0.32 }),
+  );
+  carcasa.castShadow = true;
+  carcasa.receiveShadow = true;
+  teclado.add(carcasa);
+  const placa = new THREE.Mesh(
+    bloque(ANCHO + 0.16, 3 * PASO - HUECO + 0.16, 0.02, 0.2, 0.01),
+    new THREE.MeshStandardMaterial({ color: COLOR.placa, metalness: 0.3, roughness: 0.7 }),
+  );
+  placa.position.y = 0.48;
+  placa.receiveShadow = true;
+  teclado.add(placa);
+  const BASE_TECLAS = 0.52;
 
   const teclas = [];
   const geometrias = new Map();
+  const materiales = {
+    blanco: new THREE.MeshPhysicalMaterial({ color: COLOR.blanco, roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.5 }),
+    naranja: new THREE.MeshPhysicalMaterial({ color: COLOR.naranja, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.35 }),
+    grafito: new THREE.MeshPhysicalMaterial({ color: COLOR.grafito, roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.35 }),
+  };
+
   filas.forEach((fila) => {
-    let x = fila.x0;
-    fila.teclas.forEach(([texto, ancho, tipo]) => {
-      const w = ancho * U + (ancho - 1) * (PASO - U);
-      const clave = w.toFixed(2);
+    const fijas = fila.teclas.filter(([, w]) => w !== 'resto').length;
+    let x = -ANCHO / 2;
+    fila.teclas.forEach(([texto, unidades, tipo, fisicas]) => {
+      const w = unidades === 'resto' ? ANCHO - fijas * PASO : unidades * U + (unidades - 1) * HUECO;
+      const clave = w.toFixed(3);
       if (!geometrias.has(clave)) geometrias.set(clave, geometriaTecla(w, U));
-      const color = tipo === 'naranja' ? NARANJA : tipo === 'grafito' ? GRAFITO : BLANCO;
-      const material = new THREE.MeshPhysicalMaterial({
-        color, roughness: tipo ? 0.42 : 0.55, clearcoat: 0.35, clearcoatRoughness: 0.4,
-      });
+      // Cada tecla con su material (para poder iluminarla sin tocar las demás)
+      const material = materiales[tipo ?? 'blanco'].clone();
       const tecla = new THREE.Mesh(geometrias.get(clave), material);
       tecla.castShadow = true;
       tecla.receiveShadow = true;
 
-      if (texto) {
-        const colorTexto = tipo ? '#ffffff' : '#1d2127';
-        const plano = new THREE.Mesh(
-          new THREE.PlaneGeometry(w * 0.86, U * 0.86),
-          new THREE.MeshBasicMaterial({ map: etiqueta(texto, colorTexto, w), transparent: true, toneMapped: false }),
-        );
-        plano.rotation.x = -Math.PI / 2;
-        plano.position.y = 0.42 + 0.09 + 0.002;
-        tecla.add(plano);
-      }
+      const etiquetaTecla = new THREE.Mesh(
+        new THREE.PlaneGeometry(w * 0.8, U * 0.8),
+        new THREE.MeshBasicMaterial({
+          map: etiqueta(texto, tipo ? '#ffffff' : '#1d2127', w), transparent: true, toneMapped: false, depthWrite: false,
+        }),
+      );
+      etiquetaTecla.rotation.x = -Math.PI / 2;
+      etiquetaTecla.position.set(0, ALTO_TECLA + 0.005, -0.03);
+      tecla.add(etiquetaTecla);
 
       const grupo = new THREE.Group();
       grupo.add(tecla);
-      grupo.position.set(x + w / 2, 0, fila.z);
+      grupo.position.set(x + w / 2, BASE_TECLAS, fila.z);
       teclado.add(grupo);
       teclas.push({
-        grupo, tecla,
-        hundir: 0, objetivo: 0,               // pulsación (0 arriba, 1 abajo)
-        caida: sinMovimiento ? 1 : 0,          // entrada (0 arriba del todo, 1 en su sitio)
-        retraso: teclas.length * 0.07,
-        rebote: 0,
+        grupo, tecla, material, fisicas,
+        colorBase: material.color.clone(),
+        hundir: 0,                           // 0 arriba, 1 abajo del todo
+        pulsada: 0,                          // segundos que le quedan pulsada (teclado físico / clic)
+        caida: sinMovimiento ? 1 : 0,        // entrada: 0 arriba, 1 en su sitio
+        retraso: 0.25 + teclas.length * 0.055,
       });
-      x += w + (PASO - U);
+      x += w + HUECO;
     });
   });
 
-  teclado.rotation.set(0, -0.32, 0);
-  teclado.position.set(0.2, 0, 0.1);
+  /* ---- Ratón ---- */
+  const raton = new THREE.Group();
+  const cuerpoGeo = new THREE.SphereGeometry(1, 64, 40);
+  {
+    const p = cuerpoGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let y = p.getY(i);
+      const z = p.getZ(i);
+      if (y < 0) y *= 0.08;                                  // base plana
+      const ancho = 0.6 * (1 - 0.12 * Math.max(0, -z));     // más estrecho por delante
+      p.setXYZ(i, p.getX(i) * ancho, y * (0.42 + 0.06 * z), z * 1.02);
+    }
+    cuerpoGeo.translate(0, 0.08 * 0.42, 0);
+    cuerpoGeo.computeVertexNormals();
+  }
+  const cuerpo = new THREE.Mesh(cuerpoGeo, materiales.grafito.clone());
+  cuerpo.castShadow = true;
+  cuerpo.receiveShadow = true;
+  raton.add(cuerpo);
+  const rueda = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 32), materiales.naranja);
+  rueda.rotation.z = Math.PI / 2;
+  rueda.position.set(0, 0.4, -0.46);
+  rueda.castShadow = true;
+  raton.add(rueda);
+  raton.position.set(ANCHO / 2 + 1.75, 0, 0.35);
+  raton.rotation.y = -0.18;
+  conjunto.add(raton);
+  const estadoRaton = { entrada: sinMovimiento ? 1 : 0, levantar: 0, clic: 0 };
+
+  conjunto.position.x = -0.85;
+  const GIRO = -0.3;
+  conjunto.rotation.y = GIRO;
 
   render.domElement.setAttribute('aria-hidden', 'true');
   contenedor.append(render.domElement);
   contenedor.classList.add('lista');
 
-  /* ---- Tamaño ---- */
+  /* ---------------------------------------------------------------------
+     Encuadre: la cámara se aleja si el hueco es estrecho
+     ------------------------------------------------------------------ */
   function ajustar() {
     const { width, height } = contenedor.getBoundingClientRect();
     if (!width || !height) return;
     render.setSize(width, height, false);
     camara.aspect = width / height;
-    // En pantallas estrechas, la cámara se aleja para que quepa entero
-    const lejos = Math.max(1, 1.75 / (width / height));
-    camara.position.set(0, 7.4 * lejos, 7.8 * lejos);
-    camara.lookAt(0, -0.2, 0.2);
+    const lejos = Math.max(1, 1.9 / camara.aspect);
+    camara.position.set(0.4, 8.2 * lejos, 8.6 * lejos);
+    camara.lookAt(0.2, 0.1, 0.15);
     camara.updateProjectionMatrix();
+    pedirCuadro();
   }
-  new ResizeObserver(ajustar).observe(contenedor);
-  ajustar();
 
-  /* ---- Puntero: inclinación y tecla bajo el ratón ---- */
+  /* ---------------------------------------------------------------------
+     Puntero y teclado físico
+     ------------------------------------------------------------------ */
   const rayo = new THREE.Raycaster();
   const puntero = new THREE.Vector2(10, 10);
   const inclinacion = { x: 0, y: 0 };
-  let encima = null;
+  let encima = null;        // tecla bajo el puntero
+  let sobreRaton = false;
 
   contenedor.addEventListener('pointermove', (e) => {
     const r = contenedor.getBoundingClientRect();
     puntero.x = ((e.clientX - r.left) / r.width) * 2 - 1;
     puntero.y = -((e.clientY - r.top) / r.height) * 2 + 1;
-    inclinacion.x = puntero.y * 0.08;
-    inclinacion.y = puntero.x * 0.16;
+    inclinacion.x = puntero.y * 0.06;
+    inclinacion.y = puntero.x * 0.14;
+    pedirCuadro();
   });
   contenedor.addEventListener('pointerleave', () => {
     puntero.set(10, 10);
-    inclinacion.x = 0; inclinacion.y = 0;
+    inclinacion.x = 0;
+    inclinacion.y = 0;
+    pedirCuadro();
   });
   contenedor.addEventListener('pointerdown', () => {
-    if (encima) encima.rebote = 1;
+    if (encima) encima.pulsada = 0.18;
+    if (sobreRaton) estadoRaton.clic = 1;
+    pedirCuadro();
   });
 
-  /* ---- Bucle: solo mientras la portada se ve ---- */
+  // Escribir con tu teclado pulsa la tecla 3D (y «mitienda» hace la ola)
+  let escrito = '';
+  window.addEventListener('keydown', (e) => {
+    if (!visible || e.ctrlKey || e.metaKey || e.altKey) return;
+    const objetivo = e.target;
+    if (objetivo instanceof HTMLElement && (objetivo.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(objetivo.tagName))) return;
+    const k = e.key.toLowerCase();
+    const candidatas = teclas.filter((t) => t.fisicas.includes(k));
+    if (!candidatas.length) return;
+    // Si hay dos iguales (las dos «i»), se alternan
+    const t = candidatas.find((c) => c.pulsada <= 0) ?? candidatas[0];
+    t.pulsada = 0.16;
+    if (/^[a-z]$/.test(k)) {
+      escrito = (escrito + k).slice(-8);
+      if (escrito === 'mitienda') ola();
+    }
+    pedirCuadro();
+  });
+
+  function ola() {
+    if (sinMovimiento) return;
+    teclas.forEach((t) => {
+      const orden = t.grupo.position.x + (t.grupo.position.z + PASO) * 0.4;
+      t.ola = -0.05 * (orden + ANCHO / 2) * 2.2;   // se dispara de izquierda a derecha
+    });
+    escrito = '';
+  }
+
+  /* ---------------------------------------------------------------------
+     Bucle: solo dibuja cuando algo se mueve y la portada se ve
+     ------------------------------------------------------------------ */
   let visible = true;
-  let activo = false;
+  let pedido = false;
   const reloj = new THREE.Clock();
   new IntersectionObserver(([entrada]) => {
     visible = entrada.isIntersecting;
-    arrancar();
+    pedirCuadro();
   }).observe(contenedor);
-  document.addEventListener('visibilitychange', arrancar);
+  document.addEventListener('visibilitychange', pedirCuadro);
+  new ResizeObserver(ajustar).observe(contenedor);
 
-  function arrancar() {
-    if (activo || !visible || document.hidden) return;
-    activo = true;
+  function pedirCuadro() {
+    if (pedido || !visible || document.hidden) return;
+    pedido = true;
     reloj.getDelta();
     requestAnimationFrame(cuadro);
   }
 
-  const rebotar = (t) => {   // caída con un pequeño rebote al final
+  const caer = (t) => {                     // llega con un rebote corto
     if (t >= 1) return 1;
-    const c = 1.70158 * 1.2;
+    const c = 1.9;
     return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
   };
+  const acercar = (actual, meta, velocidad, dt) => actual + (meta - actual) * Math.min(1, dt * velocidad);
   let tiempo = 0;
+  const brillo = new THREE.Color();
+  const BLANCO = new THREE.Color(0xffffff);
 
+  // Si algo falla dibujando, el teclado se queda quieto sin molestar a la tienda
+  let roto = false;
   function cuadro() {
-    if (!visible || document.hidden) { activo = false; return; }
-    const dt = Math.min(reloj.getDelta(), 0.05);
-    tiempo += dt;
-
-    // Tecla bajo el puntero
-    rayo.setFromCamera(puntero, camara);
-    const tocado = rayo.intersectObjects(teclas.map((t) => t.tecla), false)[0];
-    encima = tocado ? teclas.find((t) => t.tecla === tocado.object) : null;
-    contenedor.style.cursor = encima ? 'pointer' : 'grab';
-
-    teclas.forEach((t) => {
-      if (t.caida < 1) t.caida = Math.min(1, t.caida + Math.max(0, tiempo - t.retraso > 0 ? dt / 0.6 : 0));
-      t.objetivo = t === encima ? 1 : 0;
-      t.hundir += (t.objetivo - t.hundir) * Math.min(1, dt * 18);
-      t.rebote = Math.max(0, t.rebote - dt * 3.2);
-      const golpe = Math.sin(t.rebote * Math.PI) * 0.12;
-      const y = (1 - rebotar(t.caida)) * 2.6 - t.hundir * 0.22 - golpe;
-      t.grupo.position.y = y;
-    });
-
-    // El teclado se inclina despacio hacia el puntero (y respira un poco)
-    const respira = sinMovimiento ? 0 : Math.sin(tiempo * 0.8) * 0.02;
-    teclado.rotation.x += (inclinacion.x + respira - teclado.rotation.x) * Math.min(1, dt * 4);
-    teclado.rotation.y += (-0.32 + inclinacion.y - teclado.rotation.y) * Math.min(1, dt * 4);
-
-    render.render(escena, camara);
-    requestAnimationFrame(cuadro);
+    pedido = false;
+    if (roto) return;
+    try {
+      pasoCuadro();
+    } catch (error) {
+      roto = true;
+      console.info('Teclado 3D detenido.', error?.message ?? error);
+    }
   }
 
-  arrancar();
-  // Para comprobarlo desde la consola: window.__teclado3d === true
-  window.__teclado3d = true;
+  function pasoCuadro() {
+    if (!visible || document.hidden) return;
+    const dt = Math.min(reloj.getDelta(), 0.05);
+    tiempo += dt;
+    let moviendo = false;
+
+    // ¿Qué hay bajo el puntero?
+    rayo.setFromCamera(puntero, camara);
+    const tocado = rayo.intersectObjects([...teclas.map((t) => t.tecla), cuerpo], false)[0];
+    encima = tocado ? teclas.find((t) => t.tecla === tocado.object) ?? null : null;
+    sobreRaton = tocado?.object === cuerpo;
+    contenedor.style.cursor = encima || sobreRaton ? 'pointer' : 'default';
+
+    teclas.forEach((t) => {
+      if (t.caida < 1) {
+        if (tiempo > t.retraso) t.caida = Math.min(1, t.caida + dt / 0.55);
+        moviendo = true;
+      }
+      if (t.ola !== undefined) {
+        t.ola += dt;
+        if (t.ola > 0 && t.ola < 0.3) t.pulsada = Math.max(t.pulsada, 0.01);
+        if (t.ola >= 0.3) delete t.ola;
+        moviendo = true;
+      }
+      if (t.pulsada > 0) { t.pulsada -= dt; moviendo = true; }
+      const meta = t === encima || t.pulsada > 0 ? 1 : 0;
+      const antes = t.hundir;
+      t.hundir = acercar(t.hundir, meta, meta ? 30 : 14, dt);
+      if (Math.abs(t.hundir - antes) > 0.0005) moviendo = true;
+
+      t.grupo.position.y = BASE_TECLAS + (1 - caer(t.caida)) * 3 - t.hundir * 0.15;
+      // Al pulsarla, la tecla se aclara un poco
+      brillo.copy(t.colorBase).lerp(BLANCO, t.hundir * 0.12);
+      t.material.color.copy(brillo);
+    });
+
+    // Ratón: entra deslizándose, se levanta al pasar por encima y «hace clic»
+    if (estadoRaton.entrada < 1) {
+      if (tiempo > 0.9) estadoRaton.entrada = Math.min(1, estadoRaton.entrada + dt / 0.7);
+      moviendo = true;
+    }
+    const metaLevantar = sobreRaton ? 1 : 0;
+    const antesLevantar = estadoRaton.levantar;
+    estadoRaton.levantar = acercar(estadoRaton.levantar, metaLevantar, 10, dt);
+    if (Math.abs(estadoRaton.levantar - antesLevantar) > 0.0005) moviendo = true;
+    if (estadoRaton.clic > 0) { estadoRaton.clic = Math.max(0, estadoRaton.clic - dt * 4); moviendo = true; }
+    const llegada = 1 - Math.pow(1 - estadoRaton.entrada, 3);
+    raton.position.x = ANCHO / 2 + 1.75 + (1 - llegada) * 4;
+    raton.position.y = estadoRaton.levantar * 0.12;
+    raton.rotation.x = -estadoRaton.levantar * 0.06 + Math.sin(estadoRaton.clic * Math.PI) * 0.05;
+    rueda.rotation.x += dt * (sobreRaton ? 6 : 0);
+
+    // Inclinación hacia el puntero
+    const rx = acercar(conjunto.rotation.x, inclinacion.x, 5, dt);
+    const ry = acercar(conjunto.rotation.y, GIRO + inclinacion.y, 5, dt);
+    if (Math.abs(rx - conjunto.rotation.x) + Math.abs(ry - conjunto.rotation.y) > 0.00005) moviendo = true;
+    conjunto.rotation.x = rx;
+    conjunto.rotation.y = ry;
+
+    render.render(escena, camara);
+    if (moviendo || sobreRaton) pedirCuadro();
+  }
+
+  ajustar();
+  pedirCuadro();
+  window.__teclado3d = true;   // para comprobarlo desde la consola
 }
 
 // Cualquier fallo (sin red, sin WebGL…) deja las teclas de CSS y no rompe nada.

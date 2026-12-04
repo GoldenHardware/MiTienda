@@ -15,6 +15,16 @@
         integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
         crossorigin="anonymous">
   <link rel="stylesheet" href="estilos.css">
+  <!-- Three.js para el teclado 3D de la portada (solo decoración) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
 </head>
 <body>
   <a class="saltar" href="#catalogo">Saltar al catálogo</a>
@@ -83,10 +93,13 @@
           <div id="filtros" class="filtros" role="group" aria-label="Filtrar por categoría"></div>
         </div>
         <div id="productos" class="productos">
-          <div class="cargando">
-            <span class="girando" aria-hidden="true"></span>
-            Cargando catálogo…
-          </div>
+          <div class="producto esqueleto" aria-hidden="true"><div class="producto-placa"></div><div class="producto-cuerpo"><span></span><span></span><span></span></div></div>
+          <div class="producto esqueleto" aria-hidden="true"><div class="producto-placa"></div><div class="producto-cuerpo"><span></span><span></span><span></span></div></div>
+          <div class="producto esqueleto" aria-hidden="true"><div class="producto-placa"></div><div class="producto-cuerpo"><span></span><span></span><span></span></div></div>
+          <div class="producto esqueleto" aria-hidden="true"><div class="producto-placa"></div><div class="producto-cuerpo"><span></span><span></span><span></span></div></div>
+          <div class="producto esqueleto" aria-hidden="true"><div class="producto-placa"></div><div class="producto-cuerpo"><span></span><span></span><span></span></div></div>
+          <div class="producto esqueleto" aria-hidden="true"><div class="producto-placa"></div><div class="producto-cuerpo"><span></span><span></span><span></span></div></div>
+          <p class="visually-hidden" role="status">Cargando catálogo…</p>
         </div>
       </section>
 

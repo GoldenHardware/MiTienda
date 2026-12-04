@@ -286,7 +286,8 @@ const estado = {
   resumenValoraciones: null,        // Map o null si no se han podido cargar
   misValoraciones: new Map(),
   ocupado: false,                   // hay un cambio guardándose
-  peticionCarrito: 0,               // para descartar respuestas antiguas
+  animarCarrito: false,             // el próximo aumento del carrito lo ha pedido el cliente
+  peticionCarrito: 0,              // para descartar respuestas antiguas
   peticionPedidos: 0,
 };
 
@@ -392,7 +393,16 @@ function pintarProductos() {
   const contenedor = $('productos');
 
   if (!estado.catalogoCargado) {
-    contenedor.innerHTML = '';
+    // Solo se llega aquí si la carga ha fallado (el aviso ya explica por qué).
+    contenedor.innerHTML = `
+      <div class="catalogo-caido">
+        <div class="icono-vacio" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 7l10 10M9 3v4M15 3v4M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>
+        </div>
+        <strong>El catálogo no está disponible ahora mismo.</strong>
+        <span>Comprueba la conexión y vuelve a intentarlo.</span>
+        <button type="button" class="boton-reintentar" data-reintentar>Reintentar</button>
+      </div>`;
     return;
   }
 
@@ -495,7 +505,8 @@ function pintarCarrito() {
   const piezas = lineas.reduce((suma, l) => suma + l.cantidad, 0);
   const contador = $('contador-carrito');
   // Si hay más piezas que antes, el botón del carrito «se pulsa» como una tecla.
-  if (piezas > Number(contador.textContent || 0)) {
+  if (estado.animarCarrito && !estado.cargandoCarrito && piezas > Number(contador.textContent || 0)) {
+    estado.animarCarrito = false;
     const boton = $('boton-carrito');
     boton.classList.remove('pulsado');
     void boton.offsetWidth;
@@ -751,6 +762,7 @@ async function ponerCantidad(productoId, cantidad) {
 
   const clienteId = estado.clienteId;
   estado.ocupado = true;
+  estado.animarCarrito = cantidad > actual;
   pintarCarrito();
   try {
     if (cantidad <= 0) {
@@ -807,6 +819,7 @@ async function repetirPedido(pedidoId) {
   const faltan = [];
   let sinConexion = false;
   estado.ocupado = true;
+  estado.animarCarrito = true;
   pintarCarrito();
   try {
     // Stock y carrito al día, leídos de la base de datos justo ahora.
@@ -907,11 +920,70 @@ $('filtros').addEventListener('click', (e) => {
   pintarProductos();
 });
 
+/** Esqueleto de tarjetas mientras se carga el catálogo. */
+function esqueletoCatalogo(n = 6) {
+  return Array.from({ length: n }, () => `
+    <div class="producto esqueleto" aria-hidden="true">
+      <div class="producto-placa"></div>
+      <div class="producto-cuerpo"><span></span><span></span><span></span></div>
+    </div>`).join('') + '<p class="visually-hidden" role="status">Cargando catálogo…</p>';
+}
+
+/**
+ * El dibujo del producto «vuela» hasta el botón del carrito. Solo es un
+ * gesto visual: el carrito de verdad lo cambia ponerCantidad().
+ */
+function volarAlCarrito(origen) {
+  const destino = $('boton-carrito');
+  if (!origen || !destino || !origen.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const desde = origen.getBoundingClientRect();
+  const hasta = destino.getBoundingClientRect();
+  if (!desde.width || !hasta.width) return;
+
+  const ficha = document.createElement('div');
+  ficha.className = 'ficha-voladora';
+  ficha.setAttribute('aria-hidden', 'true');
+  ficha.innerHTML = origen.outerHTML;
+  const lado = Math.min(desde.width, desde.height, 96);
+  Object.assign(ficha.style, {
+    left: `${desde.left + desde.width / 2 - lado / 2}px`,
+    top: `${desde.top + desde.height / 2 - lado / 2}px`,
+    width: `${lado}px`,
+    height: `${lado}px`,
+  });
+  document.body.append(ficha);
+
+  const dx = hasta.left + hasta.width / 2 - (desde.left + desde.width / 2);
+  const dy = hasta.top + hasta.height / 2 - (desde.top + desde.height / 2);
+  const vuelo = ficha.animate([
+    { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+    { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 70}px) scale(.7)`, opacity: 1, offset: 0.55 },
+    { transform: `translate(${dx}px, ${dy}px) scale(.18)`, opacity: 0.2 },
+  ], { duration: 650, easing: 'cubic-bezier(.45, 0, .2, 1)' });
+  vuelo.onfinish = () => ficha.remove();
+  vuelo.oncancel = () => ficha.remove();
+}
+
 $('productos').addEventListener('click', (e) => {
+  if (e.target.closest('[data-reintentar]')) {
+    $('productos').innerHTML = esqueletoCatalogo();
+    if (estado.clientes.length) {
+      refrescarCatalogo();
+    } else {
+      // Si al abrir no se pudo conectar, se vuelve a cargar todo (también los clientes).
+      quitarAviso('conexion');
+      iniciar();
+    }
+    return;
+  }
   const boton = e.target.closest('[data-anadir]');
   if (!boton) return;
   const id = Number(boton.dataset.anadir);
   const actual = estado.carrito.lineas.find((l) => l.producto_id === id)?.cantidad ?? 0;
+  // Solo vuela si de verdad se va a poder añadir (si no, sale el aviso de stock)
+  if (!estado.ocupado && !estado.cargandoCarrito && actual + 1 <= stockDe(id)) {
+    volarAlCarrito(boton.closest('.producto')?.querySelector('.producto-placa svg'));
+  }
   ponerCantidad(id, actual + 1);
 });
 

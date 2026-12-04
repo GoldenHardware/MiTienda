@@ -4,84 +4,169 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="MiTienda: práctica de DWEC (2.º DAW) con Supabase. Tienda, modelo E-R, caso de uso y cambios de la base de datos.">
+  <meta name="theme-color" content="#1d2127">
   <title>MiTienda · Entrega</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%92%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='10' width='52' height='44' rx='10' fill='%23ff5a1f'/%3E%3Crect x='12' y='14' width='40' height='32' rx='7' fill='%23ff7a45'/%3E%3Ctext x='32' y='38' font-family='Arial' font-weight='900' font-size='20' text-anchor='middle' fill='%23fff'%3EM%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
   <style>
-    :root { --azul: #1f4e79; --fondo: #f4f6f9; --borde: #dee2e6; --texto: #1d2733; --gris: #5b6b7c; }
+    :root {
+      --aluminio: #e4e8ec; --aluminio-claro: #eef1f4; --panel: #fbfcfd;
+      --grafito: #1d2127; --gris: #5d6672; --linea: #d2d8df;
+      --naranja: #ff5a1f; --naranja-osc: #e0480f; --verde: #12805f;
+      --canto: 0 2px 0 #c3cad2, 0 3px 10px rgba(29, 33, 39, .06);
+      --canto-alto: 0 3px 0 #c3cad2, 0 14px 28px rgba(29, 33, 39, .12);
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; background: var(--fondo); color: var(--texto); }
-    header { background: var(--azul); color: #fff; padding: 2.5rem 1.25rem 2rem; }
-    .contenedor { max-width: 880px; margin: 0 auto; }
-    .asig { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; opacity: .85; font-weight: 600; }
-    h1 { margin: .35rem 0 .25rem; font-size: 2rem; }
-    header p { margin: 0; opacity: .9; }
-    main { padding: 1.75rem 1.25rem 3rem; }
-    .tienda { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
-              background: #fff; border: 1px solid var(--borde); border-left: 5px solid #198754; border-radius: .6rem;
-              padding: 1.1rem 1.25rem; margin-bottom: 1.5rem; }
-    .tienda h2 { margin: 0 0 .2rem; font-size: 1.2rem; }
-    .tienda p { margin: 0; color: var(--gris); font-size: .95rem; }
-    .boton { display: inline-block; background: #198754; color: #fff; text-decoration: none; font-weight: 600;
-             padding: .6rem 1.1rem; border-radius: .45rem; white-space: nowrap; }
-    .boton:hover, .boton:focus-visible { background: #157347; }
-    .rejilla { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
-    @media (max-width: 600px) { .rejilla { grid-template-columns: 1fr; } }
-    .pieza { display: block; background: #fff; border: 1px solid var(--borde); border-radius: .6rem; padding: 1rem 1.1rem;
-             color: inherit; text-decoration: none; transition: box-shadow .15s, transform .15s; }
-    .pieza:hover, .pieza:focus-visible { box-shadow: 0 .25rem .75rem rgba(0,0,0,.08); transform: translateY(-1px); }
-    .pieza .num { color: #c0392b; font-weight: 800; font-size: 1.3rem; }
-    .pieza h3 { margin: .15rem 0 .35rem; font-size: 1.05rem; color: var(--azul); }
-    .pieza p { margin: 0 0 .6rem; font-size: .92rem; color: var(--gris); }
-    code { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; background: #eef2f6; padding: .1rem .35rem; border-radius: .25rem; }
-    footer { color: var(--gris); font-size: .85rem; text-align: center; padding-bottom: 2rem; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+      font-family: "Archivo", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--aluminio); color: var(--grafito);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    :focus-visible { outline: 3px solid var(--naranja); outline-offset: 3px; }
+
+    .barra { background: var(--grafito); color: #fff; }
+    .barra-dentro { max-width: 960px; margin: 0 auto; padding: .7rem 1.25rem; display: flex; align-items: center; gap: .6rem; }
+    .marca-tecla {
+      display: inline-grid; place-items: center; width: 2rem; height: 2rem;
+      background: var(--naranja); border-radius: 9px; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .22);
+      font-weight: 900; font-stretch: 125%;
+    }
+    .marca-texto { font-weight: 800; font-stretch: 118%; font-size: 1.1rem; letter-spacing: -.01em; }
+
+    .portada {
+      background: linear-gradient(180deg, #d9dee4 0%, var(--aluminio) 100%);
+      border-bottom: 1px solid var(--linea);
+    }
+    .portada-dentro { max-width: 960px; margin: 0 auto; padding: clamp(2.5rem, 7vw, 4.5rem) 1.25rem clamp(2rem, 5vw, 3.5rem); }
+    .asignatura { margin: 0 0 .9rem; color: var(--gris); font-weight: 600; font-size: .95rem; }
+    h1 {
+      margin: 0 0 1rem; font-size: clamp(2.6rem, 8vw, 5rem); line-height: .95;
+      font-weight: 900; font-stretch: 122%; letter-spacing: -.035em;
+    }
+    .entradilla { margin: 0 0 1.8rem; max-width: 52ch; font-size: clamp(1.02rem, 1.6vw, 1.15rem); line-height: 1.55; color: var(--gris); }
+    .boton {
+      display: inline-flex; align-items: center; gap: .55rem;
+      background: var(--naranja); color: #fff; text-decoration: none;
+      font-weight: 800; font-size: 1.02rem; padding: .85rem 1.35rem; border-radius: 12px;
+      box-shadow: 0 4px 0 #b83b0c, 0 10px 24px rgba(255, 90, 31, .28);
+      transition: transform .1s ease, box-shadow .1s ease, background-color .15s ease;
+    }
+    .boton:hover { background: var(--naranja-osc); }
+    .boton:active { transform: translateY(4px); box-shadow: 0 0 0 #b83b0c, 0 4px 10px rgba(255, 90, 31, .2); }
+    .boton svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    main { flex: 1; width: 100%; max-width: 960px; margin: 0 auto; padding: 2.25rem 1.25rem 3rem; }
+    h2 { margin: 0 0 1.1rem; font-size: 1.45rem; font-weight: 800; font-stretch: 112%; letter-spacing: -.015em; }
+    .piezas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    @media (max-width: 640px) { .piezas { grid-template-columns: 1fr; } }
+    .pieza {
+      height: 100%; display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: start;
+      background: var(--panel); border-radius: 18px; padding: 1.15rem 1.2rem;
+      text-decoration: none; box-shadow: var(--canto);
+      transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease;
+    }
+    .pieza:hover { transform: translateY(-3px); box-shadow: var(--canto-alto); }
+    /* El número de cada pieza es una tecla */
+    .tecla {
+      display: grid; place-items: center; width: 2.9rem; height: 2.9rem;
+      background: #fff; border-radius: 11px; font-weight: 900; font-size: 1.2rem; font-stretch: 120%;
+      box-shadow: inset 0 -4px 0 #dfe4ea, 0 2px 0 #c3cad2, 0 4px 10px rgba(29, 33, 39, .08);
+      transition: transform .12s ease, box-shadow .12s ease, background-color .15s ease, color .15s ease;
+    }
+    .pieza:hover .tecla { background: var(--naranja); color: #fff; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .2), 0 2px 0 #b83b0c; }
+    .pieza:active .tecla { transform: translateY(2px); }
+    .pieza h3 { margin: .1rem 0 .3rem; font-size: 1.08rem; font-weight: 800; }
+    .pieza p { margin: 0 0 .65rem; font-size: .93rem; line-height: 1.5; color: var(--gris); }
+    code {
+      font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .82rem;
+      background: var(--aluminio-claro); border: 1px solid var(--linea); padding: .1rem .4rem; border-radius: 6px;
+    }
+
+    footer { border-top: 1px solid var(--linea); color: var(--gris); font-size: .88rem; }
+    footer p { max-width: 960px; margin: 0 auto; padding: 1.4rem 1.25rem 2rem; }
+
+    .portada-dentro > * { animation: subir .6s cubic-bezier(.2, .8, .2, 1) both; }
+    .portada-dentro > :nth-child(2) { animation-delay: .06s; }
+    .portada-dentro > :nth-child(3) { animation-delay: .12s; }
+    .portada-dentro > :nth-child(4) { animation-delay: .18s; }
+    @keyframes subir { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="contenedor">
-      <div class="asig">Desarrollo web en entorno cliente · 2.º DAW</div>
-      <h1>🛒 MiTienda</h1>
-      <p>Lo que pidió Carmen en la reunión: «Mis pedidos», «Repetir pedido» y valoraciones.</p>
+  <nav class="barra" aria-label="Principal">
+    <div class="barra-dentro">
+      <span class="marca-tecla" aria-hidden="true">M</span>
+      <span class="marca-texto">MiTienda</span>
+    </div>
+  </nav>
+
+  <header class="portada">
+    <div class="portada-dentro">
+      <p class="asignatura">Desarrollo web en entorno cliente · 2.º DAW</p>
+      <h1>MiTienda</h1>
+      <p class="entradilla">Lo que pidió Carmen en la reunión: «Mis pedidos», «Repetir pedido» y valoraciones de 1 a 5 estrellas. La tienda está conectada a Supabase y los pedidos se guardan de verdad.</p>
+      <a class="boton" href="cliente/">
+        Abrir la tienda
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6.2"/><circle cx="10" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>
+      </a>
     </div>
   </header>
 
-  <main class="contenedor">
-    <section class="tienda" aria-label="La tienda">
-      <div>
-        <h2>La tienda, conectada a Supabase</h2>
-        <p>Catálogo, carrito, compra, «Mis pedidos», «Repetir pedido» y valoraciones de 1 a 5 estrellas.</p>
-      </div>
-      <a class="boton" href="cliente/">Abrir la tienda →</a>
-    </section>
-
-    <div class="rejilla">
-      <a class="pieza" href="cliente/">
-        <div class="num">1</div>
-        <h3>La nueva funcionalidad</h3>
-        <p>La página web, funcionando contra Supabase y con los errores controlados.</p>
-        <code>cliente/</code>
-      </a>
-      <a class="pieza" href="er.pdf">
-        <div class="num">2</div>
-        <h3>El nuevo modelo E-R</h3>
-        <p>Entidades, relaciones, atributos y cardinalidades. Lo nuevo o cambiado, en verde.</p>
-        <code>er.pdf</code>
-      </a>
-      <a class="pieza" href="caso-de-uso.pdf">
-        <div class="num">3</div>
-        <h3>Caso de uso «Repetir pedido»</h3>
-        <p>La plantilla rellena, con los flujos alternativos sin stock y sin conexión.</p>
-        <code>caso-de-uso.pdf</code>
-      </a>
-      <a class="pieza" href="bd/cambios.sql">
-        <div class="num">4</div>
-        <h3>Los cambios de la base de datos</h3>
-        <p>Columnas y tabla nuevas, permisos y políticas de RLS. Se ejecuta sin borrar nada.</p>
-        <code>bd/cambios.sql</code>
-      </a>
-    </div>
+  <main>
+    <h2>Las cuatro piezas de la entrega</h2>
+    <ol class="piezas">
+      <li>
+        <a class="pieza" href="cliente/">
+          <span class="tecla" aria-hidden="true">1</span>
+          <div>
+            <h3>La nueva funcionalidad</h3>
+            <p>La página web, funcionando contra Supabase y con los errores controlados.</p>
+            <code>cliente/</code>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="pieza" href="er.pdf">
+          <span class="tecla" aria-hidden="true">2</span>
+          <div>
+            <h3>El nuevo modelo E-R</h3>
+            <p>Entidades, relaciones, atributos y cardinalidades. Lo nuevo o cambiado, en verde.</p>
+            <code>er.pdf</code>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="pieza" href="caso-de-uso.pdf">
+          <span class="tecla" aria-hidden="true">3</span>
+          <div>
+            <h3>Caso de uso «Repetir pedido»</h3>
+            <p>La plantilla rellena, con los flujos alternativos sin stock y sin conexión.</p>
+            <code>caso-de-uso.pdf</code>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="pieza" href="bd/cambios.sql">
+          <span class="tecla" aria-hidden="true">4</span>
+          <div>
+            <h3>Los cambios de la base de datos</h3>
+            <p>Columnas y tabla nuevas, permisos y políticas de RLS. Se ejecuta sin borrar nada.</p>
+            <code>bd/cambios.sql</code>
+          </div>
+        </a>
+      </li>
+    </ol>
   </main>
 
-  <footer>IES Juan García Valdemora · En el código solo está la clave <code>sb_publishable_…</code>, nunca la secreta.</footer>
+  <footer>
+    <p>IES Juan García Valdemora · En el código solo está la clave <code>sb_publishable_…</code>, nunca la secreta.</p>
+  </footer>
 </body>
 </html>
